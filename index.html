@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Voice Activated SOS</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin: 50px; }
+        #status { margin: 20px; font-weight: bold; }
+        button { font-size: 24px; padding: 20px 40px; background: red; color: white; border: none; border-radius: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<h1>Voice Activated SOS</h1>
+<button id="sosButton">SOS</button>
+<p id="status">Say "Help me" or "I am in danger" to automatically send an alert.</p>
+
+<script>
+const status = document.getElementById('status');
+const sosButton = document.getElementById('sosButton');
+
+function sendSOS(latitude, longitude) {
+    fetch('http://127.0.0.1:5000/sos-alert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lat: latitude, lon: longitude })
+    })
+    .then(res => res.json())
+    .then(data => {
+        status.textContent = 'SOS Alert sent to police!';
+    })
+    .catch(err => {
+        status.textContent = 'Failed to send SOS alert.';
+    });
+}
+
+function getLocationAndSend() {
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (position) => sendSOS(position.coords.latitude, position.coords.longitude),
+            () => { status.textContent = 'Location permission denied.'; }
+        );
+    } else {
+        status.textContent = 'Geolocation is not supported by this browser.';
+    }
+}
+
+// Manual button press triggers SOS
+sosButton.onclick = () => {
+    status.textContent = 'Sending SOS Alert...';
+    getLocationAndSend();
+};
+
+// Voice recognition setup
+if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onresult = (event) => {
+        const transcript = event.results[event.results.length - 1][0].transcript.trim().toLowerCase();
+        console.log('Voice detected:', transcript);
+
+        if (transcript.includes('help me') || transcript.includes('i am in danger')) {
+            status.textContent = 'Voice SOS detected, sending alert...';
+            getLocationAndSend();
+        }
+    };
+
+    recognition.onerror = (event) => {
+        console.error('Speech recognition error', event.error);
+        status.textContent = `Speech Recognition Error: ${event.error}`;
+    };
+
+    recognition.start();
+} else {
+    status.textContent = 'Speech Recognition API not supported in this browser.';
+}
+</script>
+
+</body>
+</html>
